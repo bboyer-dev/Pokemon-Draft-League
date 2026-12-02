@@ -1,0 +1,52 @@
+/* Coach desk and replay filters use the site palette, separate from the art layer. */
+.match-prep {
+  --prep-ink: #fff7ea;
+  --prep-cyan: #9ce9ee;
+  position: relative;
+  isolation: isolate;
+  margin-block: 0 clamp(1.5rem, 4vw, 2.75rem);
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #385464;
+  border-top: 3px solid var(--prep-cyan);
+  background:
+    linear-gradient(112deg, #182631, #101624 62%),
+    #101624;
+}
+.match-prep::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: clamp(2rem, 10vw, 8rem);
+  height: 3px;
+  background: #ff687c;
+}
+.match-prep-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem 1.75rem;
+  align-items: center;
+}
+.match-prep h2, .match-prep h3 { color: var(--prep-ink); margin: 0; }
+.match-prep .eyebrow { color: var(--prep-cyan); font-family: ui-monospace, monospace; }
+.match-prep .subtle { margin: .35rem 0 0; }
+.match-prep form > label:first-child { display: block; margin-bottom: .25rem; }
+.match-prep form .button-row { margin: .3rem 0 .6rem; }
+.match-prep form select { flex: 1 1 8rem; min-width: 0; max-width: 100%; }
+.match-prep .remember-coach, .archive-toggle {
+  display: flex; align-items: center; gap: .55rem; width: fit-content; cursor: pointer;
+}
+.match-prep input[type="checkbox"], .archive-toggle input { accent-color: #9ce9ee; inline-size: 1rem; block-size: 1rem; margin: 0; }
+.match-prep #opponent-result:not(:empty) { margin-top: 1.15rem; border-top: 1px solid #385464; padding-top: 1rem; }
+.match-prep .opponent-preview { min-width: 0; display: grid; gap: .65rem; grid-template-columns: minmax(9rem,.65fr) minmax(0,2fr); align-items: center; border: 0; padding: 0; background: none; margin: 0; }
+.match-prep .opponent-preview .button-row { margin: 0; }
+.match-home-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; min-height: 2.7rem; padding-top: .3rem; }
+.match-home-actions > a:not(.replay-link) { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.2rem; }
+.archive-toggle { margin: .8rem 0 0; }
+.match-state { padding: .1rem .4rem; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; }
+.match-state[data-state="upcoming"] { color: #9ce9ee; }
+.match-state[data-state="final"] { color: #d8f0bd; }
+.match-state[data-state="forfeit"] { color: #ff9eac; }
+@media (max-width: 650px) {
+  .match-prep-head, .match-prep .opponent-preview { grid-template-columns: 1fr; }
+}
