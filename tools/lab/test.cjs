@@ -31,6 +31,7 @@ function simulator(a,d,moveName,f) {
   if (f.help) atk.addVolatile('helpinghand',battle.p1.active[1]);
   if (f.reflect) def.side.addSideCondition('reflect',def);
   if (f.light) def.side.addSideCondition('lightscreen',def);
+  if (f.veil) def.side.addSideCondition('auroraveil',def);
   if (f.burn) atk.setStatus('brn');
   if (f.weather) battle.field.setWeather(({Rain:'raindance',Sun:'sunnyday'})[f.weather],atk);
   if (f.terrain) battle.field.setTerrain(f.terrain.toLowerCase()+'terrain',atk);
@@ -54,7 +55,7 @@ function check(a,d,move,f={}) {
   const m=new upstream.Move(g,move,{isCrit:f.crit,ability:a.ability,item:a.item,
     overrides:f.spread===false && ['allAdjacent','allAdjacentFoes'].includes(rawMove.target)?{target:'normal'}:{}});
   const official=upstream.calculate(g,mon(a,f.burn),mon(d),m,new upstream.Field({gameType:'Doubles',weather:f.weather,terrain:f.terrain,
-    attackerSide:{isHelpingHand:f.help},defenderSide:{isReflect:f.reflect,isLightScreen:f.light,isFriendGuard:f.guard}}));
+    attackerSide:{isHelpingHand:f.help},defenderSide:{isReflect:f.reflect,isLightScreen:f.light,isAuroraVeil:f.veil,isFriendGuard:f.guard}}));
   assert.deepEqual([result.low,result.high],official.range());
   assert.deepEqual(Array.from(result.rolls),[].concat(official.damage));
   const expected=simulator(a,d,move,f);
@@ -177,4 +178,70 @@ test('Complete movepools include status moves, TMs and inherited egg moves; item
   const {importSet}=await import('../../assets/lab/import.mjs');
   const status=importSet('Scizor @ Electrium Z\n- Protect\n- Swords Dance',window.NPL_LEAGUE.coaches.coach_brice.roster);
   assert.equal(status.move,'Protect');assert.equal(status.set.item,'Electrium Z');
+});
+
+test('Aurora Veil applies to both damage categories, does not stack, and is ignored on critical hits',()=>{
+  const physical=scizor(),special=lab.applyPreset(lab.newSet('Armarouge'),'special'), d=lab.newSet('Scream Tail');
+  for(const [a,move,screen] of [[physical,'Bullet Punch','reflect'],[special,'Heat Wave','light']]){
+    const plain=check(a,d,move);
+    const veil=check(a,d,move,{veil:true});
+    assert(veil.high<plain.high);
+    assert.deepEqual(veil.rolls,check(a,d,move,{[screen]:true}).rolls);
+    assert.deepEqual(veil.rolls,check(a,d,move,{veil:true,[screen]:true}).rolls);
+    assert.deepEqual(check(a,d,move,{veil:true,crit:true}).rolls,check(a,d,move,{crit:true}).rolls);
+  }
+});
+
+test('Terrain and opposing priority abilities, and Mold Breaker bypassing Levitate',()=>{
+  const a=scizor(),farigiraf=lab.newSet('Farigiraf'), flying=lab.newSet('Landorus-Therian');
+  assert.equal(lab.damage(a,{...farigiraf,ability:'Armor Tail'},'Bullet Punch').high,0);
+  assert(lab.damage(a,farigiraf,'Bullet Punch').high>0);
+  assert.equal(lab.damage(a,farigiraf,'Bullet Punch',{terrain:'Psychic'}).high,0);
+  assert.deepEqual(lab.damage(a,flying,'Bullet Punch',{terrain:'Psychic'}).rolls,lab.damage(a,flying,'Bullet Punch').rolls);
+  const gyarados=lab.newSet('Gyarados-Mega'), rotom=lab.newSet('Rotom-Wash'), garchomp=lab.newSet('Garchomp-Mega-Z');
+  assert.equal(lab.damage(garchomp,rotom,'Earthquake').high,0);
+  const plain=lab.damage(gyarados,rotom,'Earthquake'), single=lab.damage(gyarados,rotom,'Earthquake',{spread:false});
+  assert(plain.high>0 && plain.high<single.high);
+  assert(lab.damage(gyarados,farigiraf,'Earthquake',{terrain:'Grassy'}).high<lab.damage(gyarados,farigiraf,'Earthquake').high);
+});
+
+test('Guaranteed changes to the defender withhold two-use odds, but still show the initial damage',()=>{
+  const attacker=lab.newSet('Glimmora'), defender=lab.newSet('Scream Tail');
+  const acid=check(attacker,defender,'Acid Spray');
+  assert(acid.high>0);
+  assert.notEqual(acid.ohko,null);
+  assert.equal(acid.two,null);
+  assert.match(acid.reason,/changed battle state/);
+  const normal=check(attacker,defender,'Sludge Bomb');
+  assert.notEqual(normal.two,null);
+  assert.equal(check(lab.newSet('Weavile'),defender,'Icy Wind').two,null);
+});
+
+test('Selectable multi-hit ranges respect Loaded Dice and preserve per-hit damage assumptions',()=>{
+  const a=lab.newSet('Maushold'),d=lab.newSet('Scream Tail'), move='Population Bomb';
+  const dice={...a,item:'Loaded Dice'};
+  assert.deepEqual(lab.hitCounts(move,a),[1,2,3,4,5,6,7,8,9,10]);
+  assert.deepEqual(lab.hitCounts(move,dice),[4,5,6,7,8,9,10]);
+  assert.deepEqual(lab.hitCounts('Bullet Seed',dice),[4,5]);
+  assert.equal(lab.damage(dice,d,move).hits,4);
+  assert.throws(()=>lab.damage(dice,d,move,{hits:3}),/landed-hit count/);
+  assert.throws(()=>lab.damage(a,d,move,{hits:11}),/landed-hit count/);
+  const first=lab.damage(a,d,move,{hits:1});
+  assert.equal(first.ohko,null);
+  for(const hits of [2,5,10]){
+    const r=lab.damage(a,d,move,{hits});
+    assert.deepEqual([r.low,r.high,r.hits,r.ohko,r.two],[first.low*hits,first.high*hits,hits,null,null]);
+  }
+  const weavile=lab.newSet('Weavile');
+  assert.deepEqual(lab.hitCounts('Triple Axel',weavile),[1,2,3]);
+  assert.deepEqual(lab.hitCounts('Triple Axel',{...weavile,item:'Loaded Dice'}),[3]);
+  for(const hits of [1,2,3]){
+    const calc=upstream.calculate(upstream.Generations.get(9),
+      new upstream.Pokemon(upstream.Generations.get(9),weavile.name,{...weavile,level:50}),
+      new upstream.Pokemon(upstream.Generations.get(9),d.name,{...d,level:50}),
+      new upstream.Move(upstream.Generations.get(9),'Triple Axel',{hits}),
+      new upstream.Field({gameType:'Doubles'}));
+    const r=lab.damage(weavile,d,'Triple Axel',{hits});
+    assert.deepEqual([r.low,r.high],calc.range());
+  }
 });

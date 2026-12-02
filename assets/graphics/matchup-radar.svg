@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="533" viewBox="0 0 1600 533" fill="none">
+  <defs>
+    <radialGradient id="night" cx="0" cy="0" r="1" gradientTransform="matrix(620 0 0 355 1240 257)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#184753"/><stop offset=".56" stop-color="#112435"/><stop offset="1" stop-color="#0b1322"/>
+    </radialGradient>
+    <radialGradient id="sweep" cx="0" cy="0" r="1" gradientTransform="matrix(0 272 -272 0 1240 245)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#59eeec" stop-opacity=".09"/><stop offset=".98" stop-color="#59eeec" stop-opacity=".31"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="1163" y1="132" x2="1298" y2="379" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e4ffff"/><stop offset=".2" stop-color="#83e8eb"/><stop offset=".52" stop-color="#317785"/><stop offset="1" stop-color="#102a38"/>
+    </linearGradient>
+    <linearGradient id="red" x1="1179" y1="149" x2="1300" y2="255" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffb0ac"/><stop offset=".54" stop-color="#f35c73"/><stop offset="1" stop-color="#7f294b"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="matrix(185 0 0 185 1240 245)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#55eaf4" stop-opacity=".41"/><stop offset="1" stop-color="#55eaf4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 32V0h32" stroke="#abeeef" stroke-opacity=".085"/></pattern>
+    <pattern id="bars" width="8" height="24" patternUnits="userSpaceOnUse"><path d="M2 4v16" stroke="#99e8ea" stroke-opacity=".49" stroke-width="2"/></pattern>
+  </defs>
+  <path fill="url(#night)" d="M0 0h1600v533H0z"/>
+  <path fill="url(#grid)" d="M612 0h988v533H612z"/>
+  <circle cx="1240" cy="245" r="188" fill="url(#halo)"/>
+  <path d="M1240 245 1440 79a260 260 0 0 1 60 166Z" fill="url(#sweep)"/>
+  <g stroke="#9ce9ee">
+    <path d="M1240 18v438m-308-211h603" opacity=".29"/>
+    <circle cx="1240" cy="245" r="109" opacity=".28"/>
+    <circle cx="1240" cy="245" r="155" opacity=".58"/>
+    <circle cx="1240" cy="245" r="206" opacity=".38" stroke-dasharray="2 7"/>
+    <circle cx="1240" cy="245" r="229" opacity=".33"/>
+    <path d="M1011 245a229 229 0 0 1 229-229m0 458a229 229 0 0 0 229-229" stroke-width="3" stroke-dasharray="33 9 96 11 9 102" opacity=".68"/>
+    <path d="M1431 441h-83l-32 32H979m-231-74h173l40-40h68m-87-230h100l38-38h39m294 56h86l36-36h65" opacity=".7"/>
+  </g>
+  <g fill="#8eecf2">
+    <circle cx="1011" cy="245" r="4"/><circle cx="1349" cy="137" r="5"/><circle cx="1431" cy="441" r="3"/><circle cx="942" cy="129" r="3"/>
+    <path d="M976 296h20v3h-20zm505-34h33v3h-33zm-428 161h49v2h-49zm366-327h29v2h-29z" opacity=".64"/>
+  </g>
+  <g fill="#ff7889"><circle cx="1131" cy="353" r="5"/><circle cx="1426" cy="195" r="4"/><path d="M949 374h46v3h-46zm528-181h24v3h-24z"/></g>
+  <path d="M771 406h144v24H771zm647 57h135v24h-135z" fill="url(#bars)"/>
+  <circle cx="1240" cy="245" r="89" fill="#0a1a26" stroke="#b9fcff" stroke-width="4"/>
+  <circle cx="1240" cy="245" r="82" fill="url(#glass)"/>
+  <path d="M1158 245a82 82 0 1 1 164 0Z" fill="url(#red)"/>
+  <path d="M1158 245h164" stroke="#101e2a" stroke-width="13"/>
+  <circle cx="1240" cy="245" r="26" fill="#122230" stroke="#e4ffff" stroke-opacity=".85" stroke-width="2"/>
+  <circle cx="1240" cy="245" r="17" fill="#d4fbff" stroke="#72bfc9" stroke-width="3"/>
+  <path d="M1181 197a72 72 0 0 1 79-15m18 8c10 6 14 11 20 19" stroke="#ffe9df" stroke-linecap="round" stroke-opacity=".62" stroke-width="3"/>
+  <path d="M651 438h140l12 12h179m-255 29h98l12 12h171" stroke="#9beaf2" stroke-opacity=".25"/>
+</svg>

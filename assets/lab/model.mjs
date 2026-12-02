@@ -70,7 +70,22 @@ export function validate(set) {
   if (Object.values(set.evs).reduce((a,b)=>a+b,0)>510) throw Error(set.name+' exceeds 510 total EVs.');
 }
 const conditionalMoves = new Set(['Beat Up','Return','Frustration','Present','Magnitude','Fling','Spit Up','Counter','Mirror Coat','Metal Burst','Bide','Comeuppance','Rage Fist','Last Respects','Pursuit','Assurance','Retaliate','Round','Avalanche','Revenge','Payback','Upper Hand','Focus Punch','Shell Trap','Sucker Punch','Thunderclap','Future Sight','Doom Desire','Endeavor','Final Gambit','Natural Gift','Fickle Beam','Rollout','Ice Ball','Echoed Voice','Trump Card','Fusion Flare','Fusion Bolt','Water Pledge','Fire Pledge','Grass Pledge','Fissure','Horn Drill','Sheer Cold','Guillotine']);
-export const defaultField = {weather:'',terrain:'',help:false,reflect:false,light:false,guard:false,burn:false,spread:true,crit:false};
+export const defaultField = {weather:'',terrain:'',help:false,reflect:false,light:false,veil:false,guard:false,burn:false,spread:true,crit:false};
+
+// Count successful hits, not accuracy or the chance of rolling that count.
+export function hitCounts(moveName, attacker) {
+  const {multihit, multiaccuracy}=gen.moves.get(id(moveName))||{};
+  let range;
+  if (Array.isArray(multihit)) {
+    range=attacker.ability==='Skill Link'?[multihit[1],multihit[1]]:multihit;
+    if (attacker.item==='Loaded Dice' && range[0]===2 && range[1]===5) range=[4,5];
+  } else if (multihit && multiaccuracy) {
+    range=attacker.item==='Loaded Dice'?[multihit===10?4:multihit,multihit]:
+      [attacker.ability==='Skill Link'?multihit:1,multihit];
+  } else if (multihit) range=[multihit,multihit];
+  else return [];
+  return Array.from({length:range[1]-range[0]+1},(_,i)=>range[0]+i);
+}
 // The upstream calculator clones its inputs and changes Expanding Force's target in Psychic Terrain.
 // Pin only that target on the calculation copy when just one foe remains. The engine still
 // computes grounding, terrain power, screens, and all damage rounding in doubles.
@@ -95,12 +110,15 @@ export function damage(a,d,moveName,settings=defaultField) {
     nature:set.nature,gender:set.gender,ivs:set.ivs,evs:set.evs,boosts:set.boosts,status:burn?'brn':''});
   const atk=build(a,f.burn), def=build(d,false);
   const data=gen.moves.get(id(moveName));
-  const options={ability:a.ability,item:a.item,isCrit:f.crit};
+  const counts=hitCounts(moveName,a);
+  if(f.hits!=null && !counts.includes(f.hits)) throw Error('Choose a valid landed-hit count for '+moveName+'.');
+  const assumedHits=f.hits ?? (counts.length===1 ? counts[0] : a.item==='Loaded Dice' && counts.length ? counts[0] : undefined);
+  const options={ability:a.ability,item:a.item,isCrit:f.crit,hits:assumedHits};
   if (!f.spread && ['allAdjacent','allAdjacentFoes'].includes(data.target)) options.overrides={target:'normal'};
   const Move=!f.spread && moveName==='Expanding Force' ? SingleTargetExpandingForce : calc.Move;
   const move=new Move(gen,moveName,options);
   const field=new calc.Field({gameType:'Doubles',weather:f.weather||undefined,terrain:f.terrain||undefined,
-    attackerSide:{isHelpingHand:f.help},defenderSide:{isLightScreen:f.light,isReflect:f.reflect,isFriendGuard:f.guard}});
+    attackerSide:{isHelpingHand:f.help},defenderSide:{isLightScreen:f.light,isReflect:f.reflect,isAuroraVeil:f.veil,isFriendGuard:f.guard}});
   const r=calc.calculate(gen,atk,def,move,field);
   const [low,high]=r.range(), hp=def.maxHP();
   if (![low,high,hp].every(Number.isFinite) || !hp) throw Error('The engine did not return a supported damage range.');
@@ -108,9 +126,10 @@ export function damage(a,d,moveName,settings=defaultField) {
     throw Error('This variable-power move could not be resolved for the selected state.');
   const rolls=typeof r.damage==='number'?[r.damage]:r.damage.length===16 && r.damage.every(Number.isFinite)?r.damage:null;
   const survival=['Focus Sash','Focus Band'].includes(d.item)||d.ability==='Sturdy';
+  const hits=Array.isArray(r.damage[0])?r.damage.length:move.hits;
   let ohko=null, two=null, reason='';
-  if (!rolls || move.hits>1 || survival) {
-    reason=survival?'Survival item or ability requires turn resolution.':'KO odds depend on individual hits.';
+  if (!rolls || counts.length || hits>1 || survival) {
+    reason=survival?'Survival item or ability requires turn resolution.':'KO odds depend on individual hits and accuracy.';
   } else {
     ohko=rolls.filter(v=>v>=hp).length/rolls.length;
     // Two successful uses at fixed conditions. Suppress cases with predictable changes between hits.
@@ -120,5 +139,5 @@ export function damage(a,d,moveName,settings=defaultField) {
     if (changes) reason='Second-use odds depend on a changed battle state.';
     else two=rolls.reduce((count,x)=>count+rolls.filter(y=>x+y>=hp).length,0)/(rolls.length**2);
   }
-  return {low,high,hp,rolls,ohko,two,reason,hits:move.hits,category:r.move.category,type:r.move.type};
+  return {low,high,hp,rolls,ohko,two,reason,hits,category:r.move.category,type:r.move.type};
 }

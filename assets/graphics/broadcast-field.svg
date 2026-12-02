@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="416" viewBox="0 0 1320 416" fill="none">
+  <defs>
+    <linearGradient id="trace" x1="545" y1="0" x2="1250" y2="416" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#92cddc" stop-opacity="0"/>
+      <stop offset=".56" stop-color="#b9dfe9" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#ff6676" stop-opacity=".58"/>
+    </linearGradient>
+    <pattern id="ticks" width="9" height="18" patternUnits="userSpaceOnUse">
+      <path d="M1 8v8" stroke="#9fb9d4" stroke-opacity=".45"/>
+    </pattern>
+  </defs>
+  <g stroke="url(#trace)" stroke-width="1">
+    <path d="M613 0h298l34 34h210l41 41h124M672 416h201l36-36h194l28-28h189"/>
+    <path d="M798 0l80 80h101m231 254h-87l-25 25H935m-222 26h81l25-25h55" opacity=".6"/>
+    <path d="M1136 33h74l20 20h90M1191 384h129M1119 395h201" opacity=".7"/>
+    <circle cx="1051" cy="207" r="183" stroke-dasharray="2 8"/>
+    <circle cx="1051" cy="207" r="201" stroke-dasharray="45 620 45 620"/>
+    <path d="M870 202v10m-5-5h10m357-5v10m-5-5h10m-186-186v10m-5-5h10m-5 357v10m-5-5h10"/>
+    <path d="M815 55v-8h32m433 315h-32v8M825 114h-8v24m468 14v24h-8"/>
+  </g>
+  <path d="M1135 47h57v16h-57zm-361 326h72v16h-72z" fill="url(#ticks)" opacity=".65"/>
+  <path d="M1219 385h23l-8 10h-23zm30 0h13l-8 10h-13zm20 0h13l-8 10h-13z" fill="#ff7a86" opacity=".62"/>
+  <path d="M1092 55h8v2h-8zm12 0h8v2h-8zm12 0h8v2h-8z" fill="#9ae8e9" opacity=".55"/>
+</svg>

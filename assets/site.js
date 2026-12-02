@@ -7,6 +7,8 @@ const esc = value => String(value).replace(/[&<>"']/g, char => ({
 }[char]));
 const name = id => league.coaches[id].name;
 const profileLink = (id, season='s2') => 'coaches.html?coach='+encodeURIComponent(id)+(season==='s2'?'':'&season='+season)+'#profile';
+const labLink = (coach,opponent) => 'calculator.html?'+new URLSearchParams({coach,opponent});
+const archiveLink = (filters, matchId) => 'matches.html?'+new URLSearchParams(filters)+(matchId?'#'+encodeURIComponent(matchId):'');
 const scoutingLink = (id, season='s2') => 'scouting.html?coach='+encodeURIComponent(id)+(season==='s2'?'':'&season='+season);
 const external = (url, label) => '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' <span aria-hidden="true">↗</span></a>';
 const sortedCoaches = ids => [...new Set(ids)].sort((a,b) => name(a).localeCompare(name(b)));
@@ -41,16 +43,21 @@ function replayLinks(m) {
 }
 function matchCard(m, homeCard=false) {
   const [left,right] = m.coaches;
+  const status = m.status==='forfeit'?'Forfeit':m.score?'Final':'Upcoming';
   const label = m.stage ? m.stage.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase()) : roundLabel(roundKey(m));
   const coachSlot = (id,index) => '<div class="match-coach"><a class="coach-name'+
     (m.score&&m.score[index]>m.score[1-index]?' winner':'')+'" href="'+profileLink(id,m.season)+'">'+esc(name(id))+'</a>'+
     (homeCard&&league.coaches[id].dashboard?'<a class="scout-link" href="'+scoutingLink(id,m.season)+'" aria-label="Scouting report for '+esc(name(id))+'">Scouting report</a>':'')+'</div>';
   return '<article id="'+esc(m.id)+'" class="match-card"><div class="match-meta">'+
-    '<span>'+esc(label)+'</span><span>Best of '+m.bestOf+'</span></div><div class="match-core">'+
+    '<span>'+esc(label)+' · Best of '+m.bestOf+'</span><span class="match-state" data-state="'+status.toLowerCase()+'">'+status+'</span></div><div class="match-core">'+
     coachSlot(left,0)+
     '<strong aria-label="'+(m.score?m.score.join(' to '):'versus')+'">'+score(m)+'</strong>'+
     coachSlot(right,1)+'</div>'+
-    (homeCard?'':'<div class="match-bottom">'+replayLinks(m)+'</div>')+'</article>';
+    (homeCard
+      ? '<div class="match-bottom match-home-actions">'+(m.games.length ? replayLinks(m) :
+        m.score || m.status==='forfeit' ? '<a href="'+esc(archiveLink({season:m.season,round:roundKey(m)},m.id))+'">Archive details <span aria-hidden="true">↗</span></a>' :
+        '<a href="'+esc(labLink(left,right))+'">Open in Matchup Lab <span aria-hidden="true">↗</span></a>')+'</div>'
+      : '<div class="match-bottom">'+replayLinks(m)+'</div>')+'</article>';
 }
 function tableStandings(rows, showTeam) {
   return '<div class="table-wrap"><table><thead><tr><th scope="col">Rank</th><th scope="col">Coach</th>'+
@@ -78,9 +85,13 @@ function teamStandings(full=false) {
 function matchup(m,id) {
   if (!m) return '<p>No upcoming set is listed for '+esc(name(id))+'.</p>';
   const opponent = m.coaches.find(c=>c!==id);
+  const record = currentRecord(opponent);
   return '<div class="opponent-preview"><div><p class="eyebrow">'+esc(roundLabel(roundKey(m)))+'</p>'+
-    '<h3>vs '+esc(name(opponent))+'</h3></div><div class="button-row"><a class="button" href="'+profileLink(opponent)+'">Opponent profile</a>'+
-    (league.coaches[opponent].dashboard?'<a class="button primary" href="'+scoutingLink(opponent)+'">Scout opponent</a>':'')+'</div></div>';
+    '<h3>vs '+esc(name(opponent))+'</h3>'+(record ? '<p class="subtle">Season record: '+esc(record.record)+'</p>' : '')+'</div>'+
+    '<div class="button-row"><a class="button primary" href="'+esc(labLink(id,opponent))+'">Open Matchup Lab</a>'+
+    (league.coaches[opponent].dashboard?'<a class="button" href="'+scoutingLink(opponent)+'">Scout opponent</a>':'')+
+    '<a class="button" href="'+profileLink(opponent)+'">Roster</a>'+
+    '<a class="button" href="'+esc(archiveLink({season:'s2',coach:opponent,replays:'1'}))+'">Opponent replays</a></div></div>';
 }
 function home() {
   const weeks = [...new Set(currentMatches.map(match=>match.week).filter(Number.isInteger))].sort((a,b)=>a-b);
@@ -88,25 +99,61 @@ function home() {
     currentMatches.some(match=>match.week===week && match.status==='scheduled'));
   const defaultWeek = activeWeek ?? (weeks.includes(league.currentWeek)?league.currentWeek:weeks[0]);
   const picker = byId('week-switch');
-  picker.innerHTML=optionList(weeks.map(w=>[w,'Week '+w]),defaultWeek);
+  const requestedWeek = Number(params.get('week'));
+  picker.innerHTML=optionList(weeks.map(w=>[w,'Week '+w]),weeks.includes(requestedWeek)?requestedWeek:defaultWeek);
   function show(w) {
     const list = currentMatches.filter(match=>match.week===w);
     const finished = list.filter(match=>match.score).length;
     byId('home-week').textContent = 'Week '+w+' matchups';
     byId('home-matches').innerHTML = list.map(m=>matchCard(m,true)).join('');
     byId('score-status').textContent = finished+' of '+list.length+' results recorded · Sheet checked '+league.checkedOn;
+    byId('week-archive').href=archiveLink({season:'s2',round:'week-'+w});
   }
   show(Number(picker.value));
-  picker.addEventListener('change',()=>show(Number(picker.value)));
+  picker.addEventListener('change',()=>{
+    show(Number(picker.value));
+    if (location.protocol!=='file:') {
+      const url = new URL(location.href);
+      url.searchParams.set('week',picker.value);
+      history.replaceState(null,'',url);
+    }
+  });
   byId('home-standings').innerHTML = tableStandings(league.standings.slice(0,5),false);
   byId('home-mvp').innerHTML = mvpStandings(league.mvp.slice(0,5));
   byId('home-teams').innerHTML = teamStandings();
-  byId('your-coach').innerHTML='<option value="">Select coach</option>'+optionList(activeCoaches.map(id=>[id,name(id)]));
+  const coachPicker = byId('your-coach'), remember = byId('remember-coach');
+  const storageKey = 'npl.s2.followedCoach';
+  coachPicker.innerHTML='<option value="">Select coach</option>'+optionList(activeCoaches.map(id=>[id,name(id)]));
+  function showPrep() {
+    const id=coachPicker.value;
+    byId('opponent-result').innerHTML=id?matchup(nextFor(id),id):'';
+  }
+  function saveCoach() {
+    try {
+      if (remember.checked && coachPicker.value) localStorage.setItem(storageKey,coachPicker.value);
+      else localStorage.removeItem(storageKey);
+    } catch {
+      remember.checked=false;
+    }
+  }
+  try {
+    const saved=localStorage.getItem(storageKey);
+    if (activeCoaches.includes(saved)) {
+      coachPicker.value=saved;
+      remember.checked=true;
+      showPrep();
+    }
+  } catch { /* The coach desk still works without storage. */ }
   byId('opponent-form').addEventListener('submit',e=>{
     e.preventDefault();
-    const id=byId('your-coach').value;
-    if (id) byId('opponent-result').innerHTML=matchup(nextFor(id),id);
+    showPrep();
+    saveCoach();
   });
+  coachPicker.addEventListener('change',()=>{
+    byId('opponent-result').replaceChildren();
+    if (remember.checked) saveCoach();
+  });
+  remember.addEventListener('change',saveCoach);
 }
 const typeColors = {
   Normal:'#696b7a',Fighting:'#a43a2d',Flying:'#4b70a3',Poison:'#90538e',Ground:'#93653e',Rock:'#79693a',Bug:'#58732f',
@@ -168,6 +215,8 @@ function coachDirectory() {
 }
 function matches() {
   const season = byId('match-season'), view = byId('match-view'), key = byId('match-key');
+  const replayOnly=byId('match-replays-only');
+  replayOnly.checked=params.get('replays')==='1';
   const wantedSeason = params.get('season');
   const wantedCoach=params.get('coach');
   season.value = Object.hasOwn(seasonNames,wantedSeason) ? wantedSeason :
@@ -186,6 +235,7 @@ function matches() {
   }
   function show() {
     const chosen=league.matches.filter(m=>m.season===season.value &&
+      (!replayOnly.checked || m.games.length>0) &&
       (!key.value || (view.value==='week' ? roundKey(m)===key.value : m.coaches.includes(key.value))));
     const available=chosen.reduce((total,m)=>total+m.games.length,0);
     byId('match-summary').textContent=chosen.length+' '+(chosen.length===1?'set':'sets')+' · '+available+' linked '+(available===1?'replay':'replays')+
@@ -197,18 +247,20 @@ function matches() {
       groups.get(group).push(match);
     }
     byId('match-list').innerHTML=[...groups].map(([label,items])=>'<section class="match-group"><h2>'+esc(label)+'</h2><div class="match-grid">'+items.map(m=>matchCard(m)).join('')+'</div></section>').join('') ||
-      '<p>No matches for this selection.</p>';
+      (replayOnly.checked?'<p>No linked replays for this selection. Turn off the replay filter to see all sets.</p>':'<p>No matches for this selection.</p>');
   }
   function remember() {
     if (location.protocol==='file:') return;
     const q=new URLSearchParams({season:season.value});
-    if (view.value==='coach' || key.value) q.set(view.value==='coach'?'coach':'round',key.value);
+    q.set(view.value==='coach'?'coach':'round',key.value);
+    if (replayOnly.checked) q.set('replays','1');
     history.replaceState(null,'','?'+q);
   }
   function update() {show();remember();}
   season.addEventListener('change',()=>{updatePicker(key.value);update();});
   view.addEventListener('change',()=>{updatePicker('');update();});
   key.addEventListener('change',update);
+  replayOnly.addEventListener('change',update);
   updatePicker(params.get('coach')??params.get('round')??(season.value==='s2'?'week-'+league.currentWeek:''));
   show();
   const hash=location.hash.slice(1);

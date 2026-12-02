@@ -1,6 +1,6 @@
 import {mountPicker} from './picker.mjs';
 import {importSet} from './import.mjs';
-import {damage,defaultField,draftedForms,form,items,attacks,legalMoves,statusMove,natureLabel,natures,newSet,nextOpponent,presets,stats,applyPreset} from './model.mjs';
+import {damage,defaultField,hitCounts,draftedForms,form,items,attacks,legalMoves,statusMove,natureLabel,natures,newSet,nextOpponent,presets,stats,applyPreset} from './model.mjs';
 const $=id=>document.getElementById(id);
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(value,label,selected)=>'<option value="'+escape(value)+'"'+(value===selected?' selected':'')+'>'+escape(label)+'</option>';
@@ -15,7 +15,7 @@ function picker(role,key,label,wide=false) {
 const suggestedItems=['Life Orb','Focus Sash','Choice Scarf','Sitrus Berry','Assault Vest','Leftovers'];
 function firstAttack(name){return form(name).suggestions[0]||attacks(name)[0]||'';}
 const field={...defaultField};
-const labels={help:'Helping Hand',reflect:'Reflect',light:'Light Screen',guard:'Friend Guard',burn:'Attacker burned',spread:'Multiple targets in range',crit:'Critical hit'};
+const labels={help:'Helping Hand',reflect:'Reflect',light:'Light Screen',veil:'Aurora Veil',guard:'Friend Guard',burn:'Attacker burned',spread:'Multiple targets in range',crit:'Critical hit'};
 const statLabels={hp:'HP',atk:'Atk',def:'Def',spa:'Sp. Atk',spd:'Sp. Def',spe:'Speed'};
 const activeRole={a:null,d:null};
 const league=window.NPL_LEAGUE;
@@ -78,7 +78,7 @@ function side(role) {
   const sprite=s.name===x.forms[0]||s.name.startsWith('Aegislash-')?x.entry.sprite:s.name.toLowerCase().replace(/[’']/g,'');
   node.innerHTML+='<div class="identity">'+(sprite?'<img alt="" src="assets/sprites/'+encodeURIComponent(sprite)+'.png">':'')+'<div><strong>'+escape(s.name)+'</strong><span class="sub">'+escape(data.types.join(' / '))+'</span></div></div>';
   const item=data.stone?'<label>Required Mega Stone<input readonly value="'+escape(data.stone)+'"></label>':picker(role,'item','Held item');
-  const moveList=role==='a'?picker(role,'move','Move',true)+'<small class="wide move-note">'+escape(data.source)+' learnset · '+legalMoves(s.name).length+' league-legal moves</small>':'';
+  const moveList=role==='a'?picker(role,'move','Move',true)+'<small class="wide move-note">'+escape(data.source)+' learnset · '+legalMoves(s.name).length+' league-legal moves</small><div id="hit-control" class="wide" hidden></div>':'';
   const conditionalAbilities=['Intimidate','Flash Fire','Electromorphosis','Stakeout','Unburden','Slow Start','Plus','Minus','Wind Power','Intrepid Sword','Dauntless Shield'];
   const abilityOn=conditionalAbilities.includes(s.ability)?'<label class="tick"><input type="checkbox" data-key="abilityOn"'+(s.abilityOn?' checked':'')+'> '+(s.ability==='Intimidate'?'Apply entry Intimidate':'Conditional ability active')+'</label>':'';
   node.innerHTML+='<div class="fields">'+rosterPicker+select('Battle form','form',options(x.forms,s.name))+moveList+
@@ -88,12 +88,24 @@ function side(role) {
     '<details'+(expanded?' open':'')+'><summary>Advanced stats &amp; boosts</summary>'+advanced(title,s)+
     '<label>Import one Showdown set<textarea data-paste rows="4" spellcheck="false" placeholder="Paste a Showdown export"></textarea></label><button type="button" data-import>Load set</button><small data-import-result role="status"></small></details>';
   if(!data.stone)mountPicker($('pick-'+role+'-item'),{key:'item',label:'Held item',values:items,recent:suggestedItems,
-    selected:s.item,allowEmpty:true,onSelect:value=>{s.item=value;forecast();}});
+    selected:s.item,allowEmpty:true,onSelect:value=>{s.item=value;if(role==='a') hitControl(x);forecast();}});
   if(role==='a')mountPicker($('pick-a-move'),{key:'move',label:'Move',values:legalMoves(s.name),maxResults:Infinity,recent:data.suggestions,
-    selected:x.move,allowEmpty:false,onSelect:value=>{x.move=value;forecast();}});
+    selected:x.move,allowEmpty:false,onSelect:value=>{x.move=value;x.hits=undefined;hitControl(x);forecast();}});
+  if(role==='a')hitControl(x);
   node.querySelector('.set-assumptions').textContent=buildNote(s);
   const image=node.querySelector('img');
   if (image) image.onerror=()=>{image.onerror=null;image.src='assets/sprites/'+encodeURIComponent(x.entry.sprite)+'.png';image.alt='Drafted roster slot';};
+}
+function selectedHits(slot) {
+  return hitCounts(slot.move,slot.set).includes(slot.hits)?slot.hits:undefined;
+}
+function hitControl(slot) {
+  const node=$('hit-control');
+  if (!node) return;
+  const counts=hitCounts(slot.move,slot.set);
+  if(!counts.includes(slot.hits)) slot.hits=undefined;
+  node.hidden=counts.length<=1;
+  node.innerHTML=node.hidden?'':select('Hits that land','hits',opt('','Auto',slot.hits??'')+counts.map(n=>opt(n,n,slot.hits)).join(''));
 }
 function forecast() {
   const a=activeRole.a,d=activeRole.d;
@@ -105,11 +117,12 @@ function forecast() {
       if ($('compare').open) comparison();
       return;
     }
-    const r=damage(a.set,d.set,a.move,field);
+    const r=damage(a.set,d.set,a.move,{...field,hits:selectedHits(a)});
     $('output').innerHTML='<p>'+escape(a.set.name)+' · '+escape(a.move)+' → '+escape(d.set.name)+'</p><div class="numbers"><div><strong>'+range(r)+'</strong>'+r.low+'–'+r.high+' damage / '+r.hp+' HP</div><div><strong>'+pct(r.ohko)+'</strong>OHKO</div><div><strong>'+pct(r.two)+'</strong>KO within two uses</div></div>'+
       '<div class="hp-track" aria-hidden="true"><i style="width:'+Math.min(100,100*r.high/r.hp)+'%"></i><b style="width:'+Math.min(100,100*r.low/r.hp)+'%"></b></div>'+
       '<p class="sub">'+escape(r.type+' · '+r.category+' · '+conditionText())+'</p>'+
-      (r.rolls?'<div class="rolls" aria-label="Damage rolls in HP">'+r.rolls.map(v=>'<span>'+v+'</span>').join('')+'</div>':'<p>Engine assumes '+r.hits+' hits for this range.</p>')+
+      (r.rolls?'<div class="rolls" aria-label="Damage rolls in HP">'+r.rolls.map(v=>'<span>'+v+'</span>').join('')+'</div>':'')+
+      (hitCounts(a.move,a.set).length || r.hits>1?'<p>Damage range assumes '+r.hits+' '+(r.hits===1?'hit lands':'hits land')+'.</p>':'')+
       '<small>Full HP at the start. Odds assume successful hits and fixed conditions, excluding residual damage, healing and random secondary effects. Presets are hypothetical builds.</small>'+
       (r.reason?'<small>'+escape(r.reason)+'</small>':'');
   }catch(error){$('output').innerHTML='<p class="error">'+escape(error.message)+'</p>';}
@@ -122,7 +135,7 @@ function comparison() {
   const rows=league.coaches[d.coach].roster.map(entry=>{
     const x=slot(d.coach,entry);
     let result,odds='—';
-    try {if(x.error)throw Error(x.error);const r=damage(a.set,x.set,a.move,field);result=range(r);odds=pct(r.ohko);}
+    try {if(x.error)throw Error(x.error);const r=damage(a.set,x.set,a.move,{...field,hits:selectedHits(a)});result=range(r);odds=pct(r.ohko);}
     catch(error){result=error.message;}
     return '<tr><td><button type="button" data-load="'+escape(entry.name)+'">'+escape(x.set?.name||entry.name)+'</button></td><td>'+escape(result)+'</td><td>'+odds+'</td><td>'+escape(x.set?[buildNote(x.set),x.set.ability,x.set.item].filter(Boolean).join(' · '):'Unavailable')+'</td></tr>';
   }).join('');
@@ -135,10 +148,11 @@ function edit(role,target) {
   if(k==='entry') activeRole[role]=slot(x.coach,league.coaches[x.coach].roster.find(e=>e.name===value));
   else if(k==='form'){
     const prev=x.set,next=newSet(value);
-    if(!legalMoves(value).includes(x.move))x.move=firstAttack(value);
+    if(!legalMoves(value).includes(x.move)){x.move=firstAttack(value);x.hits=undefined;}
     x.set={...prev,name:next.name,item:next.item,ability:next.ability,abilityOn:next.abilityOn};
   }else if(k==='preset'){if (value!=='custom')x.set=applyPreset(x.set,value);else x.set.preset='custom';}
-  else if(k==='move')x.move=value;
+  else if(k==='move'){x.move=value;x.hits=undefined;}
+  else if(k==='hits')x.hits=value?Number(value):undefined;
   else if(k==='ability'){x.set.ability=value;x.set.abilityOn=value==='Intimidate';}
   else if(k==='abilityOn')x.set.abilityOn=target.checked;
   else if(['evs','ivs','boosts'].includes(k)) {x.set[k][target.dataset.stat]=target.value===''?NaN:Number(value);if(k==='evs')x.set.preset='custom';}
@@ -174,7 +188,7 @@ function init() {
       try{
         const imported=importSet(panel.querySelector('[data-paste]').value,league.coaches[coach].roster);
         const x=slot(coach,imported.entry);
-        x.set=imported.set;x.move=imported.move;activeRole[role]=x;
+        x.set=imported.set;x.move=imported.move;x.hits=undefined;activeRole[role]=x;
         side(role);forecast();panel.querySelector('[data-import-result]').textContent=imported.note;
       }catch(error){panel.querySelector('[data-import-result]').textContent=error.message;}
     });

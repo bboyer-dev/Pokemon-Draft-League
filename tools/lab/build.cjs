@@ -76,7 +76,9 @@ async function build() {
   const changingMoves = [...gen.moves].filter(m => {
     const entry = dex.moves.get(m.name);
     return entry.self?.boosts || entry.selfdestruct || entry.flags?.recharge || entry.flags?.charge ||
-      entry.recoil || entry.forceSwitch || entry.selfSwitch || entry.drain || entry.willCrit && entry.self;
+      entry.recoil || entry.forceSwitch || entry.selfSwitch || entry.drain || entry.willCrit && entry.self ||
+      entry.secondaries?.some(effect => (effect.chance ?? 100) >= 100 &&
+        (effect.boosts || effect.status || effect.volatileStatus || effect.self?.boosts));
   }).map(m=>m.id);
   fs.mkdirSync('assets/lab', { recursive: true });
   fs.writeFileSync('assets/lab/forms.js', 'window.NPLForms = '+JSON.stringify({forms, itemNames, statusMoves, changingMoves, moveNames, pools})+';\n');

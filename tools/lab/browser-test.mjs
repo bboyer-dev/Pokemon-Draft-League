@@ -70,9 +70,24 @@ for(const width of [1366,390]){
  const boxes=await Promise.all(['a','d'].map(r=>p.locator('#side-'+r).boundingBox()));
  assert.equal(Math.round(boxes[0].y)===Math.round(boxes[1].y),width>650);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+ await p.goto(base+'calculator.html?coach=coach_caleb_g&opponent=coach_drake');
+ await pick('a','entry').selectOption('Maushold');
+ await pick('a','move').fill('population');await pick('a','move').press('Enter');
+ assert.equal(await pick('a','hits').locator('option').count(),11);
+ await pick('a','hits').selectOption('2');
+ assert.match(await p.locator('#output').innerText(),/2 hits land/);
+ assert.match(await p.locator('#output').innerText(),/KO odds depend on individual hits and accuracy/);
+ await pick('a','item').fill('loaded dice');await pick('a','item').press('Enter');
+ assert.equal(await pick('a','hits').locator('option').count(),8);
+ assert.equal(await pick('a','hits').inputValue(),'');
+ assert.match(await p.locator('#output').innerText(),/4 hits land/);
+ await p.locator('#veil').check();
+ assert.match(await p.locator('#output').innerText(),/Aurora Veil/);
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await p.goto(base+'calculator.html?coach=coach_mason&season=s1');
  assert.match(await p.locator('#notice').innerText(),/no current/);
- await p.goto(base+'coaches.html?coach=coach_brice');await p.locator('#profile').getByRole('link',{name:'Matchup Lab'}).waitFor();
+ await p.goto(base+'coaches.html?coach=coach_brice');await p.locator('#profile').getByRole('link',{name:'Matchup Lab',exact:true}).waitFor();
  for(const [file,selector] of [['index.html','main a[href*="scouting.html"]'],['matches.html','main a[href*="replay.pokemonshowdown.com"]'],['rules.html','main'],['league-sheet.html','#sheet-standings table']]){
    await p.goto(base+file);assert.equal(await p.locator('.nav-links').getByRole('link',{name:'Matchup Lab'}).getAttribute('href'),'calculator.html');await p.locator(selector).first().waitFor({state:'attached'});
  }
