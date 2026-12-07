@@ -15,7 +15,10 @@ for(const width of [1366,390]){
  assert.equal(await p.locator('#matchup-lab').getAttribute('href'),await p.locator('#nav-lab').getAttribute('href'));
  await p.locator('#nav-lab').click();
  await p.waitForSelector('#output .numbers');
- assert.equal(await p.locator('#coach-d').inputValue(),'coach_josh');
+ const opponent = await p.evaluate(() => window.NPL_LEAGUE.matches
+   .filter(m => m.season === 's2' && m.status === 'scheduled' && m.coaches.includes('coach_brice'))
+   .sort((a,b) => a.week - b.week)[0]?.coaches.find(id => id !== 'coach_brice'));
+ if (opponent) assert.equal(await p.locator('#coach-d').inputValue(),opponent);
  await p.locator('#coach-d').selectOption('coach_drake');
  const pick=(r,k)=>p.locator('#side-'+r+' [data-key='+k+']');
  assert.equal(await p.locator('.nav-links [aria-current=page]').innerText(),'Matchup Lab');

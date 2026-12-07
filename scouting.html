@@ -371,7 +371,7 @@ footer{border-top:1px solid var(--line);margin-top:1rem;padding-top:.7rem}
   <section class="group pokecenter-section" id="pokecenter"></section>
   </div>
   <footer class="small">
-    <p id="cutoff">Replay statistics through Season 2 Week 5</p>
+    <p id="cutoff">Replay statistics through Season 2 Week 6</p>
     <details><summary>How to read the numbers</summary>
       <p>The six rating bars carry forward the original editorial scores on a 0–100 scale. Confidence describes the available evidence for each rating. The sample filter changes measured habits and game results. Editorial ratings and featured stories use the broader profile.</p>
       <p>A move attempt is an action logged by the replay, including failed attempts. A guard can set up without blocking a hit. “Blocked” counts an attempt at most once even if both slots were protected. Trick Room activations count verified starts. Reversal and expiry are separate effects.</p>
@@ -381,8 +381,8 @@ footer{border-top:1px solid var(--line);margin-top:1rem;padding-top:.7rem}
   </footer>
 </main>
 <script src="data/pilot.js"></script>
-<script src="data/scouting-review.js?v=20261124"></script>
-<script src="data/replay-update.js?v=20261124"></script>
+<script src="data/scouting-review.js?v=20261206"></script>
+<script src="data/replay-update.js?v=20261206"></script>
 <script>(()=>{
 const archive = window.NPL_DASHBOARD;
 const scoutingReview = window.NPL_SCOUTING_REVIEW;
@@ -522,19 +522,22 @@ function scoutingProfile(id,p) {
   const reviewed=scoutingReview?.profiles[id];
   const scout=reviewed??p.currentScouting;
   const sample=scout.sampleLabel??(reviewed
-    ? scoutingReview.through+' · '+scout.games+' games across '+scout.sets+' sets · '+scout.weekFiveGames+' games after the trade window'
+    ? scoutingReview.through+' · '+scout.games+' games across '+scout.sets+' sets'
     : 'Season 2 · Weeks 1–4 replay sample');
   const observations=scout.points.map(x=>'<li><strong>'+esc(x.title)+'</strong><p>'+esc(x.text)+'</p>'+
     (x.prep?'<p class="prep"><strong>Match prep</strong> '+esc(x.prep)+'</p>':'')+evidenceLine(p,x.evidence)+'</li>').join('');
   return '<div class="grid">'+
-    panel(scout.sampleLabel?'Historical Scouting Report':'What to Scout This Season',note(sample)+
+    panel(scout.sampleLabel?'Historical Scouting Report':'What to Scout This Season',note(sample)+(scout.pilotNote?note(scout.pilotNote):'')+
+      (scout.weekly?'<article class="copy"><h3>Week 6 · '+esc(scout.weekly.title)+'</h3><p>'+esc(scout.weekly.text)+'</p><p class="prep"><strong>Match prep</strong> '+esc(scout.weekly.prep)+'</p>'+evidenceLine(p,scout.weekly.evidence)+'</article><h3>Earlier season evidence · Weeks 1–5</h3>':'')+
       '<ol class="scout-points">'+observations+'</ol>','wide')+
     panel('Current Strength and Weakness',
       '<p class="copy"><strong>Strength</strong> '+esc(scout.strength.text)+'</p>'+evidenceLine(p,scout.strength.evidence)+
       '<p class="copy exposure"><strong>Potential weakness</strong> '+esc(scout.weakness.text)+'</p>'+evidenceLine(p,scout.weakness.evidence))+
-    panel('Scouting Ratings',note('Editorial career assessments. Open a rating for confidence and replay evidence.')+ratings(p))+'</div>';
+    panel('Scouting Ratings',note('Editorial career assessments from the historical review. Weekly replay notes are evaluated separately. Open a rating for confidence and replay evidence.')+ratings(p))+'</div>';
 }
 function overview(p,games,interactive=true,scope='s2') {
+  const teamGames=games;
+  games=games.filter(g=>!g.guestPilot);
   const a=compact(games);
   const leads=new Map();
   for(const g of games)increment(leads,normalizePair(g.lead));
@@ -546,9 +549,10 @@ function overview(p,games,interactive=true,scope='s2') {
       ['Speed control',a.speed+' attempts'],
       ['Opening-of-turn switches',a.switches+' over '+a.games+' games']
     ]) +(interactive?'<button type="button" class="jump" data-jump="scouting">See scouting details</button>':''))+
-    panel('Most common leads',scopeButtons(p,scope,interactive)+table(['Opening pair','Games'],top(leads).slice(0,5).map(([k,v])=>[k,v+' / '+a.games]),{0:pokemonPair}))+team(p,games,scope,interactive)+'</div>';
+    panel('Most common leads',scopeButtons(p,scope,interactive)+table(['Opening pair','Games'],top(leads).slice(0,5).map(([k,v])=>[k,v+' / '+a.games]),{0:pokemonPair}))+team(p,teamGames,scope,interactive)+'</div>';
 }
 function timing(games,interactive=true) {
+  games=games.filter(g=>!g.guestPilot);
   const habits=games.flatMap(g=>g.habits);
   const times = [h=>h.turn===1,h=>h.turn>=2&&h.turn<=3,h=>h.turn>=4];
   const observed=new Set(habits.map(h=>h.move));
@@ -578,6 +582,7 @@ function timing(games,interactive=true) {
     trails,'wide');
 }
 function usage(games,interactive=true,scopeNav='') {
+  games=games.filter(g=>!g.guestPilot);
   const rosters=games.filter(g=>g.available);
   const allTypes=new Set();
   const species=new Map();const types=new Map();
@@ -615,6 +620,7 @@ function tacticalBeat(g) {
   return beats.join(' · ');
 }
 function adjustments(games,interactive=true,scopeNav='') {
+  games=games.filter(g=>!g.guestPilot);
   const all=setGroups(games);
   const opts=['Any opponent',...[...new Set(games.map(g=>g.opponent))].sort()];
   if(!opts.includes(state.opponent))state.opponent='Any opponent';
@@ -727,7 +733,7 @@ function comparisonState(p) {
 }
 function comparisonColumn(p,index,interactive) {
   const side=comparisonState(p)[index];
-  const sets=setGroups(p.games);
+  const sets=setGroups(p.games.filter(g=>!g.guestPilot));
   const seasonGames=p.games.filter(g=>g.season===side.competition&&g.week);
   const weeks=[...new Set(seasonGames.map(g=>g.week))].sort((a,b)=>a-b);
   const games=side.preset==='custom' ? p.games.filter(g=>side.sets.includes(g.setId)) :
@@ -742,7 +748,7 @@ function comparisonColumn(p,index,interactive) {
   const competitions=['S1 regular','S2 regular'].filter(s=>p.games.some(g=>g.season===s));
   const weekControls=side.preset==='weeks'?'<div class="week-fields">'+weekField('competition','Season',competitions,side.competition)+
     weekField('from','From week',weeks.map(String),side.from)+weekField('to','Through week',weeks.map(String),side.to)+'</div>':'';
-  return {title,games,controls:interactive?'<div>'+select+pickers+weekControls+'</div>':''};
+  return {title,games:games.filter(g=>!g.guestPilot),controls:interactive?'<div>'+select+pickers+weekControls+'</div>':''};
 }
 function development(p,interactive=true) {
   const columns=[comparisonColumn(p,0,interactive),comparisonColumn(p,1,interactive)];
