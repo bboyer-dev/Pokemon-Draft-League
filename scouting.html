@@ -371,7 +371,7 @@ footer{border-top:1px solid var(--line);margin-top:1rem;padding-top:.7rem}
   <section class="group pokecenter-section" id="pokecenter"></section>
   </div>
   <footer class="small">
-    <p id="cutoff">Replay statistics through Season 2 Week 6</p>
+    <p id="cutoff">Replay statistics through Season 2 Week 7</p>
     <details><summary>How to read the numbers</summary>
       <p>The six rating bars carry forward the original editorial scores on a 0–100 scale. Confidence describes the available evidence for each rating. The sample filter changes measured habits and game results. Editorial ratings and featured stories use the broader profile.</p>
       <p>A move attempt is an action logged by the replay, including failed attempts. A guard can set up without blocking a hit. “Blocked” counts an attempt at most once even if both slots were protected. Trick Room activations count verified starts. Reversal and expiry are separate effects.</p>
@@ -381,8 +381,8 @@ footer{border-top:1px solid var(--line);margin-top:1rem;padding-top:.7rem}
   </footer>
 </main>
 <script src="data/pilot.js"></script>
-<script src="data/scouting-review.js?v=20261206"></script>
-<script src="data/replay-update.js?v=20261206"></script>
+<script src="data/scouting-review.js?v=20261215"></script>
+<script src="data/replay-update.js?v=20261215"></script>
 <script>(()=>{
 const archive = window.NPL_DASHBOARD;
 const scoutingReview = window.NPL_SCOUTING_REVIEW;
@@ -524,11 +524,18 @@ function scoutingProfile(id,p) {
   const sample=scout.sampleLabel??(reviewed
     ? scoutingReview.through+' · '+scout.games+' games across '+scout.sets+' sets'
     : 'Season 2 · Weeks 1–4 replay sample');
+  const updates=(scout.updates??[]).map((entry,index)=>{
+    const heading='Week '+entry.week+' · '+esc(entry.title);
+    const body='<p>'+esc(entry.text)+'</p><p class="prep"><strong>Match prep</strong> '+
+      esc(entry.prep)+'</p>'+evidenceLine(p,entry.evidence);
+    if(index===0)return '<article class="copy"><h3>'+heading+'</h3>'+body+'</article>';
+    return '<details class="copy"><summary>'+heading+'</summary>'+body+'</details>';
+  }).join('');
   const observations=scout.points.map(x=>'<li><strong>'+esc(x.title)+'</strong><p>'+esc(x.text)+'</p>'+
     (x.prep?'<p class="prep"><strong>Match prep</strong> '+esc(x.prep)+'</p>':'')+evidenceLine(p,x.evidence)+'</li>').join('');
   return '<div class="grid">'+
     panel(scout.sampleLabel?'Historical Scouting Report':'What to Scout This Season',note(sample)+(scout.pilotNote?note(scout.pilotNote):'')+
-      (scout.weekly?'<article class="copy"><h3>Week 6 · '+esc(scout.weekly.title)+'</h3><p>'+esc(scout.weekly.text)+'</p><p class="prep"><strong>Match prep</strong> '+esc(scout.weekly.prep)+'</p>'+evidenceLine(p,scout.weekly.evidence)+'</article><h3>Earlier season evidence · Weeks 1–5</h3>':'')+
+      updates+(updates?'<h3>Earlier season evidence · Weeks 1–5</h3>':'')+
       '<ol class="scout-points">'+observations+'</ol>','wide')+
     panel('Current Strength and Weakness',
       '<p class="copy"><strong>Strength</strong> '+esc(scout.strength.text)+'</p>'+evidenceLine(p,scout.strength.evidence)+
